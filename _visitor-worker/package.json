@@ -1,0 +1,10 @@
+{
+  "name": "whq-visitor-globe",
+  "private": true,
+  "scripts": {
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "test": "node test.mjs"
+  },
+  "devDependencies": { "wrangler": "4.176.0" },
+  "cloudflare": { "bindings": { "DB": { "description": "Create a new D1 database for aggregate page views." } } }
+}
