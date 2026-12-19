@@ -10,11 +10,11 @@
   :host{display:block;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#183247}
   *{box-sizing:border-box}button{border:0;background:none;color:inherit;cursor:pointer;font:inherit}
   button:focus-visible{outline:2px solid #1971a1;outline-offset:3px}
-  #open{display:block;width:clamp(100px,65%,148px);margin:auto;padding:0;position:relative;border-radius:50%}
-  canvas{display:block;width:100%;aspect-ratio:1;filter:drop-shadow(0 6px 6px #08284a33);border-radius:50%}
-  #open:hover canvas{filter:drop-shadow(0 6px 7px #14639e50)}
+  #open{display:block;width:clamp(90px,58.5%,133px);margin:auto;padding:0;position:relative;border-radius:50%}
+  canvas{display:block;width:100%;aspect-ratio:1;filter:drop-shadow(0 4px 4px #337aaa21);border-radius:50%}
+  #open:hover canvas{filter:drop-shadow(0 5px 6px #14639e33)}
   #label{display:block;font-size:12px;margin:8px auto 0;color:#526777;letter-spacing:.15px}
-  @media(max-width:925px){#open{width:100px}}
+  @media(max-width:925px){#open{width:90px}}
   dialog{color:#163753;background:white;border:none;border-radius:20px;max-width:min(92vw,690px);width:690px;
   max-height:90dvh;padding:24px;text-align:left;box-shadow:0 18px 68px #03163542;margin:auto}
   dialog::backdrop{background:rgba(7,25,45,.55)}
@@ -28,6 +28,8 @@
   .row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid #e8eef3;font-size:13px}
   .list{max-height:156px;overflow:auto;padding-right:6px;font-variant-numeric:tabular-nums}
   footer{border-top:1px solid #dce6ee;padding-top:12px}
+  .controls{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:12px}
+  select{color:#1b5273;font-family:inherit;font-size:12px;border:1px solid #c9dce9;border-radius:6px;padding:5px;background:#fff}
   #motion{font-size:12px;color:#166990;padding:6px 0}#bars{display:flex;gap:3px;align-items:flex-end;height:42px;margin:8px 0}
   #bars i{background:#258397;flex:1;border-radius:2px;min-height:1px}
   @media(max-width:580px){dialog{padding:18px}.grid{display:block;margin:10px 0}#big{max-width:195px;margin:auto}.counts{justify-content:space-evenly;margin-top:8px}.list{max-height:116px}}
@@ -35,7 +37,7 @@
   <button id="open" aria-label="Open visitor statistics" title="Visitor statistics"><canvas id="mini"></canvas></button>
   <button id="label">Visitors ↗︎</button>
   <dialog aria-labelledby="title"><header><h2 id="title">Visitors around the world</h2><button id="close" aria-label="Close">×</button></header>
-  <div class="grid"><div style="text-align:center"><canvas id="big" aria-label="Rotating globe showing approximate visitor locations"></canvas><button id="motion"></button></div>
+  <div class="grid"><div style="text-align:center"><canvas id="big" aria-label="Rotating globe showing approximate visitor locations"></canvas><div class="controls"><select id="style" aria-label="Globe style"><option value="sky">Light blue</option><option value="deep">Deep blue</option></select><button id="motion"></button></div></div>
   <section><div class="counts"><small><strong id="total">—</strong>Page views</small><small><strong id="regions">—</strong>Countries / regions</small></div>
   <div id="details" hidden><h3>Views over the last 30 days</h3><div id="bars"></div><p id="range"></p>
   <h3>Countries and regions</h3><div id="countries" class="list"></div>
@@ -49,30 +51,79 @@
   const read=()=>data.charCodeAt(ptr++)+256*data.charCodeAt(ptr++);
   for(let y=0;y<H;y++) for(let n=data.charCodeAt(ptr++);n>0;n-=2) land.fill(1,y*W+read(),y*W+read());
   const deg=Math.PI/180, tilt=21*deg, st=Math.sin(tilt),ct=Math.cos(tilt);
+  const pref='whq.globe.theme';
+  try{if(localStorage.getItem(pref)==='deep')$('style').value='deep'}catch{}
+  $('style').onchange=()=>{try{localStorage.setItem(pref,$('style').value)}catch{} redraw()};
   function sphere(canvas,size){
     canvas.width=canvas.height=size;
     const ctx=canvas.getContext('2d'), img=ctx.createImageData(size,size), pix=img.data;
-    const r=size/2, entries=[];
+    const r=size/2, table=new Int32Array(Math.ceil(Math.PI*r*r+8*r)*9);
+    let end=0;
+    const pack=(red,green,blue,alpha=255)=>Math.round(red)|(Math.round(green)<<8)|(Math.round(blue)<<16)|(Math.round(alpha)<<24);
+    const offset=(x,y,z)=>{
+      const lat=Math.asin(y*ct+z*st)/deg,lon=Math.atan2(x,z*ct-y*st)/deg;
+      table[end++]=Math.min(719,Math.floor((90-lat)*4))*W;
+      table[end++]=Math.floor((180+lon)*4);
+    };
     for(let j=0;j<size;j++)for(let i=0;i<size;i++){
       const x=(i+.5-r)/r,y=(r-j-.5)/r,d=x*x+y*y;
       if(d>=1)continue;
-      const z=Math.sqrt(1-d),lat=Math.asin(y*ct+z*st)/deg,lon=Math.atan2(x,z*ct-y*st)/deg;
-      const v=Math.min(719,Math.floor((90-lat)*4)),u=Math.floor((180+lon)*4);
-      const light=Math.max(0,.82*z+.38*y-.42*x), rim= Math.pow(1-z,3);
-      const grid=Math.min((v+1)%60,(u+1)%60)<1?10:0;
-      const ocean=[4+11*light+36*rim,21+49*light+106*rim,53+68*light+120*rim];
-      const soil=[25+55*light+66*rim,89+101*light+78*rim,110+89*light+66*rim];
-      const pack=c=> (Math.round(c[0]+grid) | (Math.round(c[1]+grid)<<8) | (Math.round(c[2]+grid)<<16) | 0xff000000);
-      entries.push(j*size+i,v*W,u,pack(ocean),pack(soil));
+      const z=Math.sqrt(1-d), light=Math.max(0,.82*z+.38*y-.42*x), rim=(1-z)**3;
+      table[end++]=j*size+i;
+      offset(x,y,z);offset(x,y,-z);
+      table[end++]=pack(83+92*light,170+52*light,228+24*light,147+60*rim);
+      table[end++]=pack(76+65*light,158+51*light,220+26*light,160+52*rim);
+      table[end++]=pack(16+50*light,104+62*light,177+38*light,205+34*rim);
+      table[end++]=pack(25+55*light+66*rim,89+101*light+78*rim,110+89*light+66*rim);
     }
-    const table=new Int32Array(entries), colors=new Uint32Array(pix.buffer);
+    const darkWater=new Uint32Array(size*size);
+    for(let k=0;k<end;k+=9){
+      const i=table[k],x=(i%size+.5-r)/r,y=(r-Math.floor(i/size)-.5)/r;
+      const z=Math.sqrt(1-x*x-y*y),l=Math.max(0,.82*z+.38*y-.42*x),edge=(1-z)**3;
+      darkWater[i]=pack(4+11*l+36*edge,21+49*l+106*edge,53+68*l+120*edge);
+    }
+    const colors=new Uint32Array(pix.buffer);
+    // Orthographic meridians and parallels. Keep the far hemisphere faint.
+    function mesh(angle,front){
+      const path=new Path2D();
+      let active=false;
+      function vertex(lat,lon){
+        const b=lat*deg,a=lon*deg,c=Math.cos(b),s=Math.sin(b),z=c*Math.cos(a);
+        if((z*ct+s*st>=0)!==front){active=false;return}
+        const x=r*(1+c*Math.sin(a)),y=r*(1-s*ct+z*st);
+        if(active)path.lineTo(x,y);else path.moveTo(x,y);
+        active=true;
+      }
+      for(let lat=-75;lat<=75;lat+=15){
+        active=false;
+        for(let lon=-180;lon<=180;lon+=3)vertex(lat,lon);
+      }
+      for(let lon=0;lon<360;lon+=15){
+        active=false;
+        for(let lat=-90;lat<=90;lat+=3)vertex(lat,lon-angle);
+      }
+      ctx.lineWidth=front?1.35:1;
+      ctx.strokeStyle=front?'rgba(255,255,255,.7)':'rgba(47,132,191,.14)';
+      ctx.stroke(path);
+    }
+    const glaze=ctx.createRadialGradient(.72*r,.52*r,.02*r,.81*r,.66*r,1.32*r);
+    glaze.addColorStop(0,'#ffffff64');glaze.addColorStop(.35,'#ffffff1f');glaze.addColorStop(.69,'#ffffff00');
+    glaze.addColorStop(.88,'#0d75b41c');glaze.addColorStop(1,'#f7fdffbb');
     return (angle,time,points)=>{
-      const shift=(Math.round(angle*4)%W+W)%W;
-      for(let k=0;k<table.length;k+=5){
-        const p=table[k+1]+(table[k+2]+shift)%W;
-        colors[table[k]]=table[k+3+land[p]];
+      const shift=(Math.round(angle*4)%W+W)%W,sky=$('style').value==='sky';
+      for(let k=0;k<end;k+=9){
+        const ix=table[k],solid=land[table[k+1]+(table[k+2]+shift)%W];
+        if(sky){
+          const back=land[table[k+3]+(table[k+4]+shift)%W];
+          colors[ix]=table[k+(solid?7:5+back)];
+        }else colors[ix]=solid?table[k+8]:darkWater[ix];
       }
       ctx.putImageData(img,0,0);
+      if(sky){
+        mesh(angle,false);mesh(angle,true);
+        ctx.beginPath();ctx.arc(r,r,r-.9,0,2*Math.PI);ctx.fillStyle=glaze;ctx.fill();
+        ctx.lineWidth=1.8;ctx.strokeStyle='#64addb99';ctx.stroke();
+      }
       for (const [lat,lon,count] of points){
         const a=(lon-angle)*deg,b=lat*deg, c=Math.cos(b),s=Math.sin(b),z=c*Math.cos(a);
         const depth=z*ct+s*st;
@@ -82,8 +133,8 @@
         const t=((time/1900+lon/360+lat/180)%1+1)%1;
         ctx.globalAlpha=Math.min(1,depth*6);
         const dot=(sz,fill)=>{ctx.beginPath();ctx.arc(x,y,sz,0,2*Math.PI);ctx.fillStyle=fill;ctx.fill()};
-        dot(radius*(1+2.7*t),'rgba(255,163,45,'+.55*(1-t)+')');
-        dot(radius*1.3,'#ff7134');dot(radius*.85,'#fff294');dot(radius*.39,'#fff');
+        dot(radius*(1+2.7*t),'rgba(255,96,37,'+.55*(1-t)+')');
+        dot(radius*1.3,'#f35324');dot(radius*.85,'#fff294');dot(radius*.39,'#fff');
       }
       ctx.globalAlpha=1;
     };
