@@ -173,7 +173,7 @@
     points=d.points.slice(0,800);
     $('total').textContent=fmt(d.total);
     $('regions').textContent=d.countries.filter(([code])=>code!=='XX').length;
-    $('label').textContent=fmt(d.total)+' views ↗︎';
+    $('label').textContent=fmt(d.total)+(d.total===1?' view':' views')+' ↗︎';
     const names=new Intl.DisplayNames(['en'],{type:'region'});
     for(const key of ['countries','sources']){
       $(key).replaceChildren();
